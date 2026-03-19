@@ -39,35 +39,9 @@ export interface AtomicJob {
 
 export interface CreateJobRequest {
   customerName: string;
-  customerId: string;
-  address: string;
-  service: ServiceType;
-  price: number;
-  scheduledAt: Date;
-  addonSalting?: boolean;
-  notes?: string;
 }
 
-export interface UpdateJobRequest {
-  address?: string;
-  service?: ServiceType;
-  price?: number;
-  scheduledAt?: Date;
-  notes?: string;
-  addonSalting?: boolean;
-}
-
-export interface JobStatusUpdateRequest {
-  status: JobStatus;
-  reason?: string;
-  userId?: string;
-}
-
-export interface AssignProviderRequest {
-  providerId: string;
-  reason?: string;
-}
-
+// Job Validation Error
 export class JobValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -75,13 +49,7 @@ export class JobValidationError extends Error {
   }
 }
 
-export class JobNotFoundError extends Error {
-  constructor(jobId: string) {
-    super(`Job not found: ${jobId}`);
-    this.name = 'JobNotFoundError';
-  }
-}
-
+// Invalid Status Transition Error
 export class InvalidStatusTransitionError extends Error {
   constructor(from: JobStatus, to: JobStatus) {
     super(`Invalid status transition from ${from} to ${to}`);
@@ -89,14 +57,47 @@ export class InvalidStatusTransitionError extends Error {
   }
 }
 
-export const VALID_STATUS_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
+// Job Not Found Error
+export class JobNotFoundError extends Error {
+  constructor(jobId: string) {
+    super(`Job not found: ${jobId}`);
+    this.name = 'JobNotFoundError';
+  }
+}
+
+// Valid Status Transitions
+const VALID_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   [JobStatus.NEW_REQUEST]: [JobStatus.ASSIGNED, JobStatus.CANCELLED],
   [JobStatus.ASSIGNED]: [JobStatus.IN_PROGRESS, JobStatus.CANCELLED],
   [JobStatus.IN_PROGRESS]: [JobStatus.COMPLETED, JobStatus.CANCELLED],
-  [JobStatus.COMPLETED]: [], // Terminal state
-  [JobStatus.CANCELLED]: [], // Terminal state
+  [JobStatus.COMPLETED]: [],
+  [JobStatus.CANCELLED]: []
 };
 
+// Utility function to validate status transitions
 export function isValidStatusTransition(from: JobStatus, to: JobStatus): boolean {
-  return VALID_STATUS_TRANSITIONS[from]?.includes(to) ?? false;
+  return VALID_TRANSITIONS[from].includes(to);
+}
+
+// Create Job Request Interface
+export interface CreateJobRequest {
+  customerId: string;
+  customerName: string;
+  address: string;
+  service: string;
+  price: number;
+  scheduledAt: Date;
+  notes?: string;
+  addonSalting?: boolean;
+}
+
+// Update Job Request Interface
+export interface UpdateJobRequest {
+  customerName?: string;
+  address?: string;
+  service?: string;
+  price?: number;
+  scheduledAt?: Date;
+  notes?: string;
+  addonSalting?: boolean;
 }

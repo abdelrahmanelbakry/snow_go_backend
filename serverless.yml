@@ -1,0 +1,118 @@
+service: snow-go-backend
+
+provider:
+  name: aws
+  runtime: python3.9
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+  environment:
+    RDS_CLUSTER_ARN: ${ssm:/snow-go-${self:custom.stage}/rds-cluster-arn}
+    RDS_SECRET_ARN: ${ssm:/snow-go-${self:custom.stage}/rds-secret-arn}
+    DB_NAME: snowgo
+    SNS_TOPIC_ARN: ${ssm:/snow-go-${self:custom.stage}/sns-topic-arn}
+    SNS_IOS_PLATFORM_ARN: ${ssm:/snow-go-${self:custom.stage}/sns-ios-platform-arn}
+    SNS_ANDROID_PLATFORM_ARN: ${ssm:/snow-go-${self:custom.stage}/sns-android-platform-arn}
+    JWT_SECRET: ${ssm:/snow-go-${self:custom.stage}/jwt-secret}
+    S3_BUCKET_NAME: ${ssm:/snow-go-${self:custom.stage}/s3-bucket-name}
+    AWS_ACCESS_KEY_ID: ${ssm:/snow-go-${self:custom.stage}/aws-access-key-id}
+    AWS_SECRET_ACCESS_KEY: ${ssm:/snow-go-${self:custom.stage}/aws-secret-access-key}
+
+functions:
+  # Jobs API
+  jobs:
+    handler: src/handlers/jobs.lambda_handler
+    events:
+      - http:
+          path: /jobs
+          method: get
+      - http:
+          path: /jobs
+          method: post
+      - http:
+          path: /jobs/{jobId}
+          method: get
+      - http:
+          path: /jobs/{jobId}
+          method: put
+      - http:
+          path: /jobs/{jobId}
+          method: delete
+      - http:
+          path: /jobs/{jobId}/status
+          method: post
+      - http:
+          path: /jobs/{jobId}/assign
+          method: post
+
+  # Users API
+  users:
+    handler: src/handlers/users.lambda_handler
+    events:
+      - http:
+          path: /users
+          method: post
+      - http:
+          path: /users/{userId}
+          method: get
+      - http:
+          path: /users/{userId}
+          method: put
+      - http:
+          path: /users/login
+          method: post
+
+  # Notifications API
+  notifications:
+    handler: src/handlers/notifications.lambda_handler
+    events:
+      - http:
+          path: /notifications
+          method: get
+      - http:
+          path: /notifications
+          method: post
+      - http:
+          path: /notifications/register-token
+          method: post
+      - http:
+          path: /notifications/unregister-token
+          method: post
+      - http:
+          path: /notifications/{notificationId}/mark-read
+          method: post
+
+  # AI Scheduling API
+  ai:
+    handler: src/handlers/ai.lambda_handler
+    events:
+      - http:
+          path: /ai/new-request
+          method: post
+      - http:
+          path: /ai/provider-schedule
+          method: post
+      - http:
+          path: /ai/history
+          method: get
+
+  # Atomic Operations API
+  atomic:
+    handler: src/handlers/atomic.lambda_handler
+    events:
+      - http:
+          path: /atomic
+          method: post
+      - http:
+          path: /atomic/{jobId}
+          method: get
+
+plugins:
+  - serverless-python-requirements
+
+custom:
+  pythonRequirements:
+    - boto3
+    - botocore
+    - json
+    - PyJWT
+    - cryptography

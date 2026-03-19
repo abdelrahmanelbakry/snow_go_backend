@@ -2,7 +2,14 @@ import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { CloudTasksClient } from '@google-cloud/tasks';
 import { FirebaseService } from '../services/firebase-service';
-import { JobStatus } from '../models/job';
+import jobsRouter from '../api/jobs';
+import notificationsRouter from '../api/notifications';
+import usersRouter from '../api/users';
+import express from 'express';
+import cors from 'cors';
+import { getProductionConfig } from '../config/production';
+import { requestLogger, errorTracker, performanceMonitor, healthCheck, trackEvent, trackBusinessMetric } from '../middleware/monitoring';
+import { rateLimit, configureCors, securityHeaders, validateInput } from '../middleware/security';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -10,9 +17,51 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 const firebaseService = new FirebaseService();
+const config = getProductionConfig();
+
+// Express app for API endpoints
+const app = express();
+
+// Security middleware
+app.use(securityHeaders);
+app.use(configureCors());
+app.use(rateLimit);
+app.use(validateInput);
+
+// Monitoring middleware
+app.use(requestLogger);
+app.use(performanceMonitor);
+
+// Body parsing
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Health check endpoint
+app.get('/health', healthCheck);
+
+// API routes with analytics tracking
+app.use('/api/jobs', (req, res, next) => {
+  trackEvent('api_jobs_accessed', { method: req.method, path: req.path });
+  next();
+}, jobsRouter);
+
+app.use('/api/notifications', (req, res, next) => {
+  trackEvent('api_notifications_accessed', { method: req.method, path: req.path });
+  next();
+}, notificationsRouter);
+
+app.use('/api/users', (req, res, next) => {
+  trackEvent('api_users_accessed', { method: req.method, path: req.path });
+  next();
+}, usersRouter);
+
+// Error handling middleware (must be last)
+app.use(errorTracker);
 
 // Migrated from original functions/index.js
-export const scheduleTracking = functions.firestore
+export const scheduleTracking = functions
+  .region('us-central1')
+  .firestore
   .document('jobs/{jobId}')
   .onUpdate(async (change, context) => {
     const jobId = context.params.jobId;
@@ -81,7 +130,9 @@ export const scheduleTracking = functions.firestore
     return null;
   });
 
-export const startTracking = functions.https.onRequest(async (req, res) => {
+export const startTracking = functions
+  .region('us-central1')
+  .https.onRequest(async (req, res) => {
   try {
     const { providerId, jobId } = req.body || {};
     if (!providerId || !jobId) {
@@ -101,7 +152,9 @@ export const startTracking = functions.https.onRequest(async (req, res) => {
 });
 
 // New atomic job status update function
-export const updateJobStatusAtomic = functions.https.onCall(async (data, context) => {
+export const updateJobStatusAtomic = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
   try {
     const { jobId, status, reason, userId } = data;
     
@@ -126,7 +179,9 @@ export const updateJobStatusAtomic = functions.https.onCall(async (data, context
 });
 
 // Atomic job creation function
-export const createJobAtomic = functions.https.onCall(async (data, context) => {
+export const createJobAtomic = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
   try {
     const result = await firebaseService.createJobAtomic(data);
     
@@ -145,7 +200,9 @@ export const createJobAtomic = functions.https.onCall(async (data, context) => {
 });
 
 // Atomic provider assignment function
-export const assignProviderAtomic = functions.https.onCall(async (data, context) => {
+export const assignProviderAtomic = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
   try {
     const { jobId, providerId, reason } = data;
     
